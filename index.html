@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyQuiz Pro — Образовательная Quiz-платформа</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .card { background: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+    .btn-primary { background: #4F46E5; color: #FFFFFF; font-weight: 600; border-radius: 12px; transition: all 0.15s; }
+    .btn-primary:hover { background: #4338CA; }
+    .btn-secondary { background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; font-weight: 600; border-radius: 12px; transition: all 0.15s; }
+    .btn-secondary:hover { background: #F1F5F9; }
+    .badge { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<div id="app" class="flex-1 flex flex-col"></div>
+
+<!-- Fullscreen QR Modal -->
+<div id="qr-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeQrModal()">
+  <div class="bg-white rounded-3xl p-8 max-w-md w-full text-center shadow-2xl" onclick="event.stopPropagation()">
+    <div class="flex justify-between items-center mb-4">
+      <span class="text-sm font-bold uppercase tracking-wider text-indigo-600" data-i18n="scanToJoin">Сканируйте камерой телефона</span>
+      <button onclick="closeQrModal()" class="p-2 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div id="qr-modal-box" class="flex justify-center p-4 bg-white border-2 border-slate-100 rounded-2xl mx-auto w-fit mb-4"></div>
+    <div class="text-sm text-slate-500 mb-1">GAME PIN</div>
+    <div id="qr-modal-pin" class="text-5xl font-extrabold tracking-widest text-indigo-600 mb-4">000000</div>
+    <p id="qr-modal-url" class="text-xs text-slate-400 break-all bg-slate-50 p-2.5 rounded-xl"></p>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium hidden z-50 fade-in"></div>
+
+<script>
+// ==================== LOCALIZATION (RU / KY / EN) ====================
+const I18N = {
+  ru: {
+    appName: "MyQuiz Pro",
+    dashboard: "My Dashboard",
+    myQuizzes: "My Quizzes",
+    createQuiz: "Create Quiz",
+    explore: "Explore Quizzes",
+    assignments: "Assignments",
+    reports: "Reports & Analytics",
+    students: "Students",
+    settings: "Settings",
+    joinAsStudent: "Войти как ученик (PIN)",
+    welcomeTeacher: "Добро пожаловать, Айгуль Асанова!",
+    welcomeSub: "Управляйте викторинами, запускайте игры в реальном времени по QR и отслеживайте прогресс класса.",
+    statQuizzes: "Создано викторин",
+    statStudents: "Учеников в классе",
+    statGames: "Проведено игр",
+    statAvgScore: "Средний балл",
+    createNewQuiz: "Create New Quiz",
+    hostLiveGame: "Host Live Game",
+    aiGenerator: "AI Quiz Generator",
+    recentResults: "Последние результаты",
+    recentQuizzes: "Недавно созданные викторины",
+    play: "Play",
+    host: "Host",
+    edit: "Редактировать",
+    delete: "Удалить",
+    questions: "вопр.",
+    scanToJoin: "Сканируйте камерой телефона",
+    copyPin: "Копировать PIN",
+    copyLink: "Ссылка для учеников",
+    enlargeQr: "Увеличить QR",
+    openStudentTab: "Открыть экран ученика",
+    waitingPlayers: "Ожидание подключения учеников...",
+    playersConnected: "Подключено игроков",
+    startGame: "Start Game",
+    pauseGame: "Pause",
+    resumeGame: "Resume",
+    nextQuestion: "Next Question",
+    finishGame: "Завершить игру",
+    enterPin: "Введите 6-значный PIN",
+    enterName: "Ваше имя или никнейм",
+    chooseAvatar: "Выберите аватар",
+    joinGame: "Войти в игру",
+    submitAnswer: "Ответить",
+    correct: "Правильно!",
+    incorrect: "Неправильно",
+    timeLeft: "Осталось сек.",
+    leaderboard: "Таблица лидеров",
+    exportCsv: "Экспорт CSV",
+    exportExcel: "Экспорт Excel (.xlsx)",
+    saveQuiz: "Сохранить викторину",
+    previewGame: "Предпросмотр",
+    addQuestion: "Добавить вопрос"
+  },
+  ky: {
+    appName: "MyQuiz Pro",
+    dashboard: "Башкы бет",
+    myQuizzes: "Менин викториналарым",
+    createQuiz: "Викторина түзүү",
+    explore: "Китепкана",
+    assignments: "Үй тапшырмалар",
+    reports: "Аналитика",
+    students: "Окуучулар",
+    settings: "Орнотуулар",
+    joinAsStudent: "Окуучу катары кирүү (PIN)",
+    welcomeTeacher: "Кош келиңиз, Айгүл Асанова!",
+    welcomeSub: "Викториналарды түзүңүз, QR аркылуу оюндарды баштаңыз жана класстын жетишкендигин көзөмөлдөңүз.",
+    statQuizzes: "Түзүлгөн викториналар",
+    statStudents: "Класстагы окуучулар",
+    statGames: "Өткөрүлгөн оюндар",
+    statAvgScore: "Орточо упай",
+    createNewQuiz: "Жаңы викторина",
+    hostLiveGame: "Түз эфир оюну",
+    aiGenerator: "AI Генератор",
+    recentResults: "Акыркы жыйынтыктар",
+    recentQuizzes: "Акыркы викториналар",
+    play: "Ойноо",
+    host: "Баштоо (Host)",
+    edit: "Оңдоо",
+    delete: "Өчүрүү",
+    questions: "суроо",
+    scanToJoin: "Телефондун камерасы менен сканерлеңиз",
+    copyPin: "PIN көчүрүү",
+    copyLink: "Окуучулар үчүн шилтеме",
+    enlargeQr: "QR чоңойтуу",
+    openStudentTab: "Окуучу экранын ачуу",
+    waitingPlayers: "Окуучулардын кошулуусу күтүлүүдө...",
+    playersConnected: "Кошулган оюнчулар",
+    startGame: "Оюнду баштоо",
+    pauseGame: "Тыныгуу",
+    resumeGame: "Улантуу",
+    nextQuestion: "Кийинки суроо",
+    finishGame: "Оюнду бүтүрүү",
+    enterPin: "6 орундуу PIN жазыңыз",
+    enterName: "Атыңызды жазыңыз",
+    chooseAvatar: "Аватар тандаңыз",
+    joinGame: "Оюнга кирүү",
+    submitAnswer: "Жооп берүү",
+    correct: "Туура!",
+    incorrect: "Туура эмес",
+    timeLeft: "Калган сек.",
+    leaderboard: "Лидерлер тактасы",
+    exportCsv: "CSV жүктөө",
+    exportExcel: "Excel (.xlsx) жүктөө",
+    saveQuiz: "Сактоо",
+    previewGame: "Алдын ала көрүү",
+    addQuestion: "Суроо кошуу"
+  },
+  en: {
+    appName: "MyQuiz Pro",
+    dashboard: "My Dashboard",
+    myQuizzes: "My Quizzes",
+    createQuiz: "Create Quiz",
+    explore: "Explore Quizzes",
+    assignments: "Assignments",
+    reports: "Reports & Analytics",
+    students: "Students",
+    settings: "Settings",
+    joinAsStudent: "Join as Student (PIN)",
+    welcomeTeacher: "Welcome back, Aigul Asanova!",
+    welcomeSub: "Create interactive quizzes, host live QR games, and track classroom mastery in real time.",
+    statQuizzes: "Quizzes Created",
+    statStudents: "Total Students",
+    statGames: "Games Hosted",
+    statAvgScore: "Avg. Accuracy",
+    createNewQuiz: "Create New Quiz",
+    hostLiveGame: "Host Live Game",
+    aiGenerator: "AI Quiz Generator",
+    recentResults: "Recent Results",
+    recentQuizzes: "Recently Created Quizzes",
+    play: "Play",
+    host: "Host",
+    edit: "Edit",
+    delete: "Delete",
+    questions: "qs",
+    scanToJoin: "Scan with phone camera",
+    copyPin: "Copy PIN",
+    copyLink: "Copy Join Link",
+    enlargeQr: "Fullscreen QR",
+    openStudentTab: "Open Student Screen",
+    waitingPlayers: "Waiting for students to join...",
+    playersConnected: "Players connected",
+    startGame: "Start Game",
+    pauseGame: "Pause",
+    resumeGame: "Resume",
+    nextQuestion: "Next Question",
+    finishGame: "Finish Game",
+    enterPin: "Enter 6-digit PIN",
+    enterName: "Your Name or Nickname",
+    chooseAvatar: "Pick an Avatar",
+    joinGame: "Join Game",
+    submitAnswer: "Submit Answer",
+    correct: "Correct!",
+    incorrect: "Incorrect",
+    timeLeft: "Sec left",
+    leaderboard: "Leaderboard",
+    exportCsv: "Export CSV",
+    exportExcel: "Export Excel (.xlsx)",
+    saveQuiz: "Save Quiz",
+    previewGame: "Preview",
+    addQuestion: "Add Question"
+  }
+};
+
+// ==================== INITIAL DATA & STORAGE ====================
+const STORAGE_KEY = "myquiz_pro_v1";
+const SESSION_KEY = "myquiz_pro_student_session";
+
+const DEFAULT_QUIZZES = [
+  {
+    id: "q-math-1",
+    title: "Алгебра и логика: Базовый уровень",
+    description: "Интерактивный тест по уравнениям, последовательностям и логическим задачам.",
+    category: "Mathematics",
+    cover: "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=800&q=80",
+    shuffleQuestions: false,
+    shuffleAnswers: false,
+    password: "",
+    maxAttempts: 3,
+    createdAt: "2026-12-10",
+    questions: [
+      {
+        id: "m1",
+        type: "multiple_choice",
+        prompt: "Чему равен корень уравнения 3x - 12 = 15?",
+        time: 20,
+        points: 1000,
+        media: "",
+        explanation: "3x = 15 + 12 = 27, следовательно x = 27 / 3 = 9.",
+        options: ["7", "9", "11", "8"],
+        correctIndex: 1
+      },
+      {
+        id: "m2",
+        type: "multiple_select",
+        prompt: "Выберите ВСЕ простые числа из списка:",
+        time: 25,
+        points: 1200,
+        media: "",
+        explanation: "Простые числа делятся только на 1 и на самих себя: 2, 7 и 13.",
+        options: ["2", "9", "7", "13"],
+        correctIndices: [0, 2, 3]
+      },
+      {
+        id: "m3",
+        type: "true_false",
+        prompt: "Сумма углов любого треугольника на евклидовой плоскости равна 180°.",
+        time: 15,
+        points: 800,
+        media: "",
+        explanation: "Это фундаментальная теорема планиметрии.",
+        correctBool: true
+      },
+      {
+        id: "m4",
+        type: "ordering",
+        prompt: "Расположите числа в порядке возрастания:",
+        time: 25,
+        points: 1000,
+        media: "",
+        explanation: "-5 < 0 < 3.14 < 12",
+        items: ["-5", "0", "3.14", "12"]
+      }
+    ]
+  },
+  {
+    id: "q-eng-2",
+    title: "English Grammar & Vocabulary: Intermediate",
+    description: "Проверьте знание времён, идиом и академической лексики.",
+    category: "English",
+    cover: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80",
+    shuffleQuestions: false,
+    shuffleAnswers: false,
+    password: "",
+    maxAttempts: 0,
+    createdAt: "2026-12-12",
+    questions: [
+      {
+        id: "e1",
+        type: "info_slide",
+        prompt: "Подсказка перед началом: Present Perfect используется для действий, связанных с настоящим.",
+        time: 10,
+        points: 0,
+        media: "",
+        explanation: ""
+      },
+      {
+        id: "e2",
+        type: "multiple_choice",
+        prompt: "She _____ in Bishkek since 2021.",
+        time: 20,
+        points: 1000,
+        media: "",
+        explanation: "С указателем времени 'since 2021' используется Present Perfect: has lived.",
+        options: ["lived", "has lived", "is living", "lives"],
+        correctIndex: 1
+      },
+      {
+        id: "e3",
+        type: "matching",
+        prompt: "Соедините английские слова с их переводом:",
+        time: 30,
+        points: 1500,
+        media: "",
+        explanation: "Accurate — точный, Rapid — быстрый, Reliable — надёжный.",
+        pairs: [
+          { left: "Accurate", right: "Точный" },
+          { left: "Rapid", right: "Быстрый" },
+          { left: "Reliable", right: "Надёжный" }
+        ]
+      },
+      {
+        id: "e4",
+        type: "open_ended",
+        prompt: "Напишите форму прошедшего времени (Past Simple) глагола 'teach':",
+        time: 20,
+        points: 1000,
+        media: "",
+        explanation: "Неправильный глагол: teach — taught — taught.",
+        correctText: "taught"
+      }
+    ]
+  },
+  {
+    id: "q-sci-3",
+    title: "Наука, космос и интерактивный опрос",
+    description: "Демонстрация всех форматов: облако слов, голосование, вопросы с картинками.",
+    category: "Science",
+    cover: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=800&q=80",
+    shuffleQuestions: false,
+    shuffleAnswers: false,
+    password: "",
+    maxAttempts: 0,
+    createdAt: "2026-12-13",
+    questions: [
+      {
+        id: "s1",
+        type: "multiple_choice",
+        prompt: "Какая планета Солнечной системы является самой горячей?",
+        time: 20,
+        points: 1000,
+        media: "",
+        explanation: "Венера горячее Меркурия (~465°C) из-за плотного парникового эффекта.",
+        options: ["Меркурий", "Венера", "Марс", "Юпитер"],
+        correctIndex: 1
+      },
+      {
+        id: "s2",
+        type: "poll",
+        prompt: "Какой формат уроков вам нравится больше всего?",
+        time: 20,
+        points: 500,
+        media: "",
+        explanation: "Спасибо за участие в опросе!",
+        options: ["Командные квизы", "Лабораторные опыты", "Проектная работа", "Дискуссии"]
+      },
+      {
+        id: "s3",
+        type: "word_cloud",
+        prompt: "Одним словом: с чем у вас ассоциируется наука будущего?",
+        time: 25,
+        points: 500,
+        media: "",
+        explanation: "Все ответы формируют общее облако слов класса."
+      }
+    ]
+  }
+];
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return {
+    lang: "ru",
+    teacher: { name: "Айгуль Асанова", school: "Лицей №61, Бишкек", className: "9-А класс", email: "aigul.teacher@edu.kg", geminiKey: "", firebaseUrl: "" },
+    quizzes: DEFAULT_QUIZZES,
+    favorites: ["q-math-1"],
+    students: [
+      { id: "st-1", name: "Алишер Кадыров", avatar: "🦊", group: "9-А", games: 6, avgScore: 92 },
+      { id: "st-2", name: "Медина Токтосунова", avatar: "🐼", group: "9-А", games: 6, avgScore: 96 },
+      { id: "st-3", name: "Эрмек Бектуров", avatar: "🦁", group: "9-А", games: 5, avgScore: 84 },
+      { id: "st-4", name: "Айдана Сыдыкова", avatar: "🦄", group: "9-А", games: 6, avgScore: 89 }
+    ],
+    assignments: [
+      { id: "asg-1", quizId: "q-math-1", title: "ДЗ №1: Линейные уравнения", dueDate: "2026-12-20", maxAttempts: 2, submissions: [
+        { studentName: "Медина Токтосунова", score: 3800, accuracy: 100, date: "2026-12-13" },
+        { studentName: "Алишер Кадыров", score: 3200, accuracy: 75, date: "2026-12-14" }
+      ]}
+    ],
+    reports: [
+      { id: "rep-1", quizTitle: "Алгебра и логика: Базовый уровень", mode: "CLASSIC", date: "2026-12-13 11:20", playersCount: 4, avgAccuracy: 88, results: [
+        { name: "Медина Токтосунова", avatar: "🐼", correct: 4, total: 4, score: 3920, accuracy: 100, avgTime: "6.2s" },
+        { name: "Алишер Кадыров", avatar: "🦊", correct: 3, total: 4, score: 3110, accuracy: 75, avgTime: "8.4s" },
+        { name: "Айдана Сыдыкова", avatar: "🦄", correct: 3, total: 4, score: 2950, accuracy: 75, avgTime: "9.1s" },
+        { name: "Эрмек Бектуров", avatar: "🦁", correct: 3, total: 4, score: 2840, accuracy: 75, avgTime: "10.3s" }
+      ]}
+    ]
+  };
+}
+
+let state = loadState();
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function t(key) {
+  return (I18N[state.lang] && I18N[state.lang][key]) || I18N.ru[key] || key;
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  setTimeout(() => el.classList.add("hidden"), 2800);
+}
+
+// ==================== ROUTING & VIEW STATE ====================
+let currentTab = "dashboard"; // dashboard, quizzes, builder, explore, assignments, reports, students, settings, practice, host, player
+let editingQuiz = null;
+let exploreFilter = { search: "", category: "All", onlyFav: false };
+
+// Practice mode state
+let practiceState = null;
+
+// Live Multiplayer state (Host & Player)
+const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("myquiz_pro_live_channel") : null;
+let hostSession = null;
+let hostTimerInterval = null;
+let playerSession = null;
+let playerTimerInterval = null;
+
+// Check URL query/hash on startup for instant QR student join
+(function detectUrlJoin() {
+  const params = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const pin = params.get("pin") || params.get("join") || hashParams.get("pin");
+  const asgId = params.get("assignment");
+  if (asgId) {
+    const asg = state.assignments.find(a => a.id === asgId);
+    if (asg) {
+      startPractice(asg.quizId, asg.id);
+      return;
+    }
+  }
+  if (pin) {
+    currentTab = "player";
+    playerSession = { step: "join", pin: pin.replace(/\D/g, "").slice(0, 6), name: "", avatar: "🚀", room: null, answeredIdx: -1, lastResult: null };
+    return;
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+    if (saved && saved.pin && saved.name) {
+      currentTab = "player";
+      playerSession = saved;
+    }
+  } catch (e) {}
+})();
+
+
+
+// ==================== ZERO-CONFIG MULTI-DEVICE SYNC (PUBLIC MQTT WS + FIREBASE + LOCAL) ====================
+let mqttSocket = null;
+let mqttReady = false;
+let mqttQueue = [];
+let mqttReconnectTimer = null;
+let mqttSubscribedTopic = "";
+
+function mqttEncodeLength(len) {
+  const out = [];
+  do {
+    let encodedByte = len % 128;
+    len = Math.floor(len / 128);
+    if (len > 0) encodedByte = encodedByte | 128;
+    out.push(encodedByte);
+  } while (len > 0);
+  return out;
+}
+
+function mqttEncodeString(str) {
+  const bytes = new TextEncoder().encode(str);
+  return [(bytes.length >> 8) & 0xff, bytes.length & 0xff, ...bytes];
+}
+
+function mqttBuildConnect(clientId) {
+  const proto = [...mqttEncodeString("MQTT"), 4]; // MQTT 3.1.1
+  const connectFlags = 0x02; // clean session
+  const keepAlive = [0, 60];
+  const payload = [...mqttEncodeString(clientId)];
+  const varHeader = [...proto, connectFlags, ...keepAlive];
+  const body = [...varHeader, ...payload];
+  return new Uint8Array([0x10, ...mqttEncodeLength(body.length), ...body]);
+}
+
+function mqttBuildSubscribe(topic, packetId = 1) {
+  const body = [(packetId >> 8) & 0xff, packetId & 0xff, ...mqttEncodeString(topic), 0x00];
+  return new Uint8Array([0x82, ...mqttEncodeLength(body.length), ...body]);
+}
+
+function mqttBuildPublish(topic, payloadStr) {
+  const body = [...mqttEncodeString(topic), ...new TextEncoder().encode(payloadStr)];
+  return new Uint8Array([0x30, ...mqttEncodeLength(body.length), ...body]);
+}
+
+function mqttDecodePacket(buffer) {
+  const bytes = new Uint8Array(buffer);
+  if (bytes.length < 2) return [];
+  const packets = [];
+  let pos = 0;
+  while (pos < bytes.length) {
+    const typeByte = bytes[pos++];
+    let multiplier = 1;
+    let remLen = 0;
+    let digit = 0;
+    do {
+      if (pos >= bytes.length) return packets;
+      digit = bytes[pos++];
+      remLen += (digit & 127) * multiplier;
+      multiplier *= 128;
+    } while ((digit & 128) !== 0);
+    if (pos + remLen > bytes.length) break;
+    const body = bytes.slice(pos, pos + remLen);
+    pos += remLen;
+    packets.push({ type: (typeByte >> 4) & 0x0f, body });
+  }
+  return packets;
+}
+
+function handleIncomingCloudMessage(msg) {
+  if (!msg || !msg.type) return;
+  if (msg.type === "PLAYER_JOIN" && hostSession && String(msg.pin) === String(hostSession.pin) && msg.player) {
+    const existing = hostSession.players.find(p => p.id === msg.player.id);
+    if (!existing) {
+      hostSession.players.push({
+        id: msg.player.id,
+        name: msg.player.name,
+        avatar: msg.player.avatar || "🚀",
+        score: 0,
+        correct: 0,
+        streak: 0,
+        lives: hostSession.mode === "SURVIVAL" ? 3 : (hostSession.mode === "BATTLE ROYALE" ? 1 : 99),
+        eliminated: false,
+        answeredCurrent: false,
+        lastAnswer: null,
+        totalTime: 0
+      });
+      showToast(`${msg.player.avatar || "🚀"} ${msg.player.name} присоединился к игре!`);
+      broadcastHostState();
+      if (currentTab === "host") render();
+    }
+  } else if (msg.type === "PLAYER_ANSWER" && hostSession && String(msg.pin) === String(hostSession.pin)) {
+    handlePlayerAnswerOnHost(msg.playerId, msg.answer, msg.timeTaken);
+  } else if (msg.type === "ROOM_STATE" && playerSession && String(msg.room?.pin) === String(playerSession.pin)) {
+    const prevQ = playerSession.room ? playerSession.room.qIndex : -1;
+    const prevStatus = playerSession.room ? playerSession.room.status : "";
+    playerSession.room = msg.room;
+    if (msg.room.qIndex !== prevQ || (msg.room.status === "question" && prevStatus !== "question")) {
+      playerSession.answeredIdx = -1;
+      playerSession.lastResult = null;
+    }
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(playerSession));
+    if (currentTab === "player") render();
+  } else if (msg.type === "REQUEST_STATE" && hostSession && String(msg.pin) === String(hostSession.pin)) {
+    broadcastHostState();
+  }
+}
+
+function sendCloudPacket(obj) {
+  const raw = JSON.stringify(obj);
+  const activePin = (hostSession && hostSession.pin) || (playerSession && playerSession.pin);
+  if (!activePin) return;
+  const topic = `myquizpro/v1/room/${activePin}`;
+  const pkt = mqttBuildPublish(topic, raw);
+  if (mqttSocket && mqttSocket.readyState === WebSocket.OPEN && mqttReady) {
+    try { mqttSocket.send(pkt); } catch (e) {}
+  } else {
+    mqttQueue.push(pkt);
+  }
+}
+
+function ensureMqttRoomSubscription(pin) {
+  const cleanPin = String(pin || "").replace(/\D/g, "");
+  if (!cleanPin) return;
+  const topic = `myquizpro/v1/room/${cleanPin}`;
+  mqttSubscribedTopic = topic;
+
+  if (mqttSocket && (mqttSocket.readyState === WebSocket.OPEN || mqttSocket.readyState === WebSocket.CONNECTING)) {
+    if (mqttSocket.readyState === WebSocket.OPEN && mqttReady) {
+      try { mqttSocket.send(mqttBuildSubscribe(topic, Date.now() & 0xffff)); } catch (e) {}
+    }
+    return;
+  }
+
+  try {
+    const clientId = "mqp_" + Math.random().toString(36).slice(2, 10);
+    mqttSocket = new WebSocket("wss://broker.emqx.io:8084/mqtt", ["mqtt"]);
+    mqttSocket.binaryType = "arraybuffer";
+    mqttReady = false;
+
+    mqttSocket.onopen = () => {
+      mqttSocket.send(mqttBuildConnect(clientId));
+    };
+
+    mqttSocket.onmessage = (ev) => {
+      const packets = mqttDecodePacket(ev.data);
+      for (const p of packets) {
+        if (p.type === 2) { // CONNACK
+          mqttReady = true;
+          if (mqttSubscribedTopic) {
+            mqttSocket.send(mqttBuildSubscribe(mqttSubscribedTopic, 1));
+          }
+          while (mqttQueue.length > 0) {
+            const qPkt = mqttQueue.shift();
+            try { mqttSocket.send(qPkt); } catch (e) {}
+          }
+        } else if (p.type === 3) { // PUBLISH
+          const body = p.body;
+          if (body.length < 2) continue;
+          const topicLen = (body[0] << 8) | body[1];
+          const payloadBytes = body.slice(2 + topicLen);
+          const text = new TextDecoder().decode(payloadBytes);
+          try {
+            handleIncomingCloudMessage(JSON.parse(text));
+          } catch (e) {}
+        }
+      }
+    };
+
+    mqttSocket.onclose = () => {
+      mqttReady = false;
+      clearTimeout(mqttReconnectTimer);
+      if (mqttSubscribedTopic) {
+        mqttReconnectTimer = setTimeout(() => ensureMqttRoomSubscription(cleanPin), 2000);
+      }
+    };
+
+    mqttSocket.onerror = () => {
+      mqttReady = false;
+    };
+  } catch (e) {}
+}
+
+// ==================== FIREBASE REALTIME SYNC (MULTI-DEVICE) ====================
+let fbActive = false;
+let fbDbUrl = "";
+let fbPollTimer = null;
+
+function normalizeFirebaseUrl(raw) {
+  let u = (raw || "").trim();
+  if (!u) return "";
+  u = u.replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  return u;
+}
+
+async function fbPut(path, data) {
+  if (!fbDbUrl) return;
+  try {
+    await fetch(`${fbDbUrl}/${path}.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+  } catch (e) {}
+}
+
+async function fbPatch(path, data) {
+  if (!fbDbUrl) return;
+  try {
+    await fetch(`${fbDbUrl}/${path}.json`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+  } catch (e) {}
+}
+
+async function fbGet(path) {
+  if (!fbDbUrl) return null;
+  try {
+    const res = await fetch(`${fbDbUrl}/${path}.json?_ts=${Date.now()}`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+function initFirebaseSync() {
+  fbDbUrl = normalizeFirebaseUrl(state.teacher?.firebaseUrl || "");
+  fbActive = Boolean(fbDbUrl);
+  clearInterval(fbPollTimer);
+  if (!fbActive) return;
+
+  fbPollTimer = setInterval(async () => {
+    if (hostSession && hostSession.pin) {
+      const playersObj = await fbGet(`rooms/${hostSession.pin}/players`);
+      if (playersObj && typeof playersObj === "object") {
+        let changed = false;
+        Object.values(playersObj).forEach((pl) => {
+          if (!pl || !pl.id) return;
+          const existing = hostSession.players.find(p => p.id === pl.id);
+          if (!existing) {
+            hostSession.players.push({
+              id: pl.id,
+              name: pl.name,
+              avatar: pl.avatar || "🚀",
+              score: 0,
+              correct: 0,
+              streak: 0,
+              lives: hostSession.mode === "SURVIVAL" ? 3 : (hostSession.mode === "BATTLE ROYALE" ? 1 : 99),
+              eliminated: false,
+              answeredCurrent: false,
+              lastAnswer: null,
+              totalTime: 0
+            });
+            changed = true;
+            showToast(`${pl.avatar || "🚀"} ${pl.name} присоединился к игре!`);
+          }
+          if (pl.answerSubmitted && pl.answerQIndex === hostSession.qIndex && existing && !existing.answeredCurrent) {
+            handlePlayerAnswerOnHost(pl.id, pl.answerValue, pl.answerTime || 5);
+            changed = true;
+          }
+        });
+        if (changed) {
+          broadcastHostState();
+          if (currentTab === "host") render();
+        }
+      }
+    }
+
+    if (currentTab === "player" && playerSession && playerSession.pin && playerSession.step === "game") {
+      const remoteRoom = await fbGet(`rooms/${playerSession.pin}/state`);
+      if (remoteRoom && remoteRoom.pin === playerSession.pin) {
+        const prevQ = playerSession.room ? playerSession.room.qIndex : -1;
+        const prevStatus = playerSession.room ? playerSession.room.status : "";
+        const prevTime = playerSession.room ? playerSession.room.timeLeft : -1;
+        if (remoteRoom.status !== prevStatus || remoteRoom.qIndex !== prevQ || remoteRoom.timeLeft !== prevTime) {
+          if (remoteRoom.qIndex !== prevQ || (remoteRoom.status === "question" && prevStatus !== "question")) {
+            playerSession.answeredIdx = -1;
+            playerSession.lastResult = null;
+          }
+          playerSession.room = remoteRoom;
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(playerSession));
+          render();
+        }
+      }
+    }
+  }, 1000);
+}
+
+// ==================== MULTIPLAYER SYNC ENGINE ====================
+function broadcastHostState() {
+  if (!hostSession) return;
+  const payload = {
+    type: "ROOM_STATE",
+    room: {
+      pin: hostSession.pin,
+      quizTitle: hostSession.quiz.title,
+      mode: hostSession.mode,
+      status: hostSession.status, // lobby, question, leaderboard, finished
+      qIndex: hostSession.qIndex,
+      question: hostSession.quiz.questions[hostSession.qIndex] || null,
+      totalQuestions: hostSession.quiz.questions.length,
+      timeLeft: hostSession.timeLeft,
+      paused: hostSession.paused,
+      players: hostSession.players
+    }
+  };
+  if (bc) bc.postMessage(payload);
+  localStorage.setItem("myquiz_room_" + hostSession.pin, JSON.stringify(payload.room));
+  sendCloudPacket(payload);
+  if (fbActive) fbPut(`rooms/${hostSession.pin}/state`, payload.room);
+}
+
+if (bc) {
+  bc.onmessage = (ev) => {
+    const msg = ev.data;
+    if (!msg) return;
+    if (msg.type === "PLAYER_JOIN" && hostSession && msg.pin === hostSession.pin) {
+      const existing = hostSession.players.find(p => p.id === msg.player.id);
+      if (!existing) {
+        hostSession.players.push({
+          id: msg.player.id,
+          name: msg.player.name,
+          avatar: msg.player.avatar,
+          score: 0,
+          correct: 0,
+          streak: 0,
+          lives: hostSession.mode === "SURVIVAL" ? 3 : (hostSession.mode === "BATTLE ROYALE" ? 1 : 99),
+          eliminated: false,
+          answeredCurrent: false,
+          lastAnswer: null,
+          totalTime: 0
+        });
+        showToast(`${msg.player.avatar} ${msg.player.name} присоединился к игре!`);
+        broadcastHostState();
+        if (currentTab === "host") render();
+      }
+    }
+    if (msg.type === "PLAYER_ANSWER" && hostSession && msg.pin === hostSession.pin) {
+      handlePlayerAnswerOnHost(msg.playerId, msg.answer, msg.timeTaken);
+    }
+    if (msg.type === "ROOM_STATE" && playerSession && msg.room.pin === playerSession.pin) {
+      const prevQ = playerSession.room ? playerSession.room.qIndex : -1;
+      const prevStatus = playerSession.room ? playerSession.room.status : "";
+      playerSession.room = msg.room;
+      if (msg.room.qIndex !== prevQ || (msg.room.status === "question" && prevStatus !== "question")) {
+        playerSession.answeredIdx = -1;
+        playerSession.lastResult = null;
+      }
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(playerSession));
+      if (currentTab === "player") render();
+    }
+  };
+}
+
+// Poll localStorage fallback every 800ms for browsers where BroadcastChannel differs
+setInterval(() => {
+  if (currentTab === "player" && playerSession && playerSession.pin && playerSession.step === "game") {
+    const raw = localStorage.getItem("myquiz_room_" + playerSession.pin);
+    if (raw) {
+      const room = JSON.parse(raw);
+      const prevQ = playerSession.room ? playerSession.room.qIndex : -1;
+      if (!playerSession.room || room.status !== playerSession.room.status || room.qIndex !== prevQ || room.timeLeft !== playerSession.room.timeLeft) {
+        if (room.qIndex !== prevQ) {
+          playerSession.answeredIdx = -1;
+          playerSession.lastResult = null;
+        }
+        playerSession.room = room;
+        render();
+      }
+    }
+  }
+}, 800);
+
+function evaluateAnswer(q, ans) {
+  if (!q || q.type === "info_slide" || q.type === "poll" || q.type === "word_cloud") return true;
+  if (q.type === "multiple_choice") return ans !== null && ans !== undefined && Number(ans) === Number(q.correctIndex);
+  if (q.type === "true_false") return Boolean(ans) === Boolean(q.correctBool);
+  if (q.type === "open_ended") return String(ans === undefined || ans === null ? "" : ans).trim().toLowerCase() === String(q.correctText || "").trim().toLowerCase();
+  if (q.type === "multiple_select") {
+    const a = [...(ans || [])].sort().join(",");
+    const c = [...(q.correctIndices || [])].sort().join(",");
+    return a === c;
+  }
+  if (q.type === "ordering") {
+    return JSON.stringify(ans) === JSON.stringify(q.items);
+  }
+  if (q.type === "matching") {
+    return ans === true;
+  }
+  return false;
+}
+
+function handlePlayerAnswerOnHost(playerId, answer, timeTaken) {
+  if (!hostSession || hostSession.status !== "question") return;
+  const p = hostSession.players.find(x => x.id === playerId);
+  if (!p || p.answeredCurrent || p.eliminated) return;
+  const q = hostSession.quiz.questions[hostSession.qIndex];
+  p.answeredCurrent = true;
+  p.lastAnswer = answer;
+  p.totalTime += (timeTaken || 5);
+
+  const isCorrect = evaluateAnswer(q, answer);
+  if (isCorrect) {
+    p.correct += 1;
+    p.streak += 1;
+    let base = q.points || 1000;
+    const speedBonus = Math.round((hostSession.timeLeft / Math.max(1, q.time)) * 300);
+    if (hostSession.mode === "CLASSIC" || hostSession.mode === "RACE") {
+      p.score += base + speedBonus;
+    } else if (hostSession.mode === "GOLD RUSH") {
+      const mult = p.streak >= 2 ? 2 : 1;
+      p.score += (base + speedBonus) * mult;
+    } else {
+      p.score += base;
+    }
+  } else {
+    p.streak = 0;
+    if (hostSession.mode === "BATTLE ROYALE") {
+      p.lives = 0;
+      p.eliminated = true;
+    } else if (hostSession.mode === "SURVIVAL") {
+      p.lives = Math.max(0, p.lives - 1);
+      if (p.lives === 0) p.eliminated = true;
+    }
+  }
+  broadcastHostState();
+  if (currentTab === "host") render();
+}
+
+// ==================== HOST GAME ACTIONS ====================
+function launchHostGame(quizId, mode = "CLASSIC") {
+  const quiz = state.quizzes.find(q => q.id === quizId) || state.quizzes[0];
+  if (!quiz) return;
+  const pin = String(Math.floor(100000 + Math.random() * 900000));
+  hostSession = {
+    pin,
+    quiz: JSON.parse(JSON.stringify(quiz)),
+    mode,
+    status: "lobby",
+    qIndex: 0,
+    timeLeft: quiz.questions[0]?.time || 20,
+    paused: false,
+    players: []
+  };
+  currentTab = "host";
+  ensureMqttRoomSubscription(pin);
+  broadcastHostState();
+  render();
+  setTimeout(() => renderQrCodes(), 50);
+}
+
+function getJoinUrl(pin) {
+  const base = window.location.href.split("?")[0].split("#")[0];
+  return `${base}?pin=${pin}`;
+}
+
+function renderQrCodes() {
+  if (!hostSession) return;
+  const url = getJoinUrl(hostSession.pin);
+  const box = document.getElementById("host-qr-box");
+  if (box) {
+    box.innerHTML = "";
+    new QRCode(box, { text: url, width: 170, height: 170, colorDark: "#0F172A", colorLight: "#FFFFFF" });
+  }
+}
+
+function openQrModal() {
+  if (!hostSession) return;
+  const modal = document.getElementById("qr-modal");
+  const box = document.getElementById("qr-modal-box");
+  const url = getJoinUrl(hostSession.pin);
+  box.innerHTML = "";
+  new QRCode(box, { text: url, width: 260, height: 260, colorDark: "#0F172A", colorLight: "#FFFFFF" });
+  document.getElementById("qr-modal-pin").textContent = hostSession.pin;
+  document.getElementById("qr-modal-url").textContent = url;
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+function closeQrModal() {
+  const modal = document.getElementById("qr-modal");
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+}
+
+function copyJoinLink() {
+  if (!hostSession) return;
+  navigator.clipboard?.writeText(getJoinUrl(hostSession.pin));
+  showToast("Ссылка для быстрого входа скопирована!");
+}
+
+function openStudentInNewTab() {
+  if (!hostSession) return;
+  window.open(getJoinUrl(hostSession.pin), "_blank");
+}
+
+function startHostQuestion(idx) {
+  if (!hostSession) return;
+  if (idx >= hostSession.quiz.questions.length) {
+    finishHostGame();
+    return;
+  }
+  hostSession.status = "question";
+  hostSession.qIndex = idx;
+  hostSession.paused = false;
+  hostSession.timeLeft = hostSession.quiz.questions[idx].time || 20;
+  hostSession.players.forEach(p => { p.answeredCurrent = false; p.lastAnswer = null; });
+  broadcastHostState();
+  render();
+
+  clearInterval(hostTimerInterval);
+  hostTimerInterval = setInterval(() => {
+    if (!hostSession) return;
+    if (hostSession.status !== "question" || hostSession.paused) {
+      broadcastHostState();
+      return;
+    }
+    hostSession.timeLeft -= 1;
+    if (hostSession.timeLeft <= 0) {
+      clearInterval(hostTimerInterval);
+      hostSession.status = "leaderboard";
+    }
+    broadcastHostState();
+    render();
+  }, 1000);
+}
+
+function toggleHostPause() {
+  if (!hostSession) return;
+  hostSession.paused = !hostSession.paused;
+  broadcastHostState();
+  render();
+}
+
+function finishHostGame() {
+  clearInterval(hostTimerInterval);
+  if (!hostSession) return;
+  hostSession.status = "finished";
+  broadcastHostState();
+  // Save report if players participated
+  if (hostSession.players.length > 0) {
+    const totalQ = hostSession.quiz.questions.length;
+    const sorted = [...hostSession.players].sort((a, b) => b.score - a.score);
+    const avgAcc = Math.round(sorted.reduce((acc, p) => acc + (p.correct / Math.max(1, totalQ)) * 100, 0) / sorted.length);
+    state.reports.unshift({
+      id: "rep-" + Date.now(),
+      quizTitle: hostSession.quiz.title,
+      mode: hostSession.mode,
+      date: new Date().toISOString().slice(0, 16).replace("T", " "),
+      playersCount: sorted.length,
+      avgAccuracy: avgAcc,
+      results: sorted.map(p => ({
+        name: p.name,
+        avatar: p.avatar,
+        correct: p.correct,
+        total: totalQ,
+        score: p.score,
+        accuracy: Math.round((p.correct / Math.max(1, totalQ)) * 100),
+        avgTime: (p.totalTime / Math.max(1, totalQ)).toFixed(1) + "s"
+      }))
+    });
+    saveState();
+  }
+  render();
+}
+
+// ==================== PLAYER ACTIONS ====================
+function submitStudentJoin() {
+  const pinInput = document.getElementById("player-pin-input");
+  const nameInput = document.getElementById("player-name-input");
+  const pin = (pinInput ? pinInput.value : playerSession.pin).replace(/\D/g, "");
+  const name = (nameInput ? nameInput.value : playerSession.name).trim();
+  if (pin.length !== 6) return showToast("Введите корректный 6-значный PIN");
+  if (!name) return showToast("Введите ваше имя");
+
+  const playerId = playerSession?.id || ("pl-" + Math.random().toString(36).slice(2, 9));
+  const avatar = playerSession?.avatar || "🚀";
+  const rawRoom = localStorage.getItem("myquiz_room_" + pin);
+  const room = rawRoom ? JSON.parse(rawRoom) : { pin, quizTitle: "Live Quiz Room", status: "lobby", players: [] };
+
+  playerSession = {
+    id: playerId,
+    step: "game",
+    pin,
+    name,
+    avatar,
+    room,
+    answeredIdx: -1,
+    lastResult: null
+  };
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(playerSession));
+  ensureMqttRoomSubscription(pin);
+  if (bc) bc.postMessage({ type: "PLAYER_JOIN", pin, player: { id: playerId, name, avatar } });
+  sendCloudPacket({ type: "PLAYER_JOIN", pin, player: { id: playerId, name, avatar } });
+  setTimeout(() => sendCloudPacket({ type: "REQUEST_STATE", pin }), 350);
+  if (fbActive) {
+    fbPut(`rooms/${pin}/players/${playerId}`, { id: playerId, name, avatar, joinedAt: Date.now() });
+    fbGet(`rooms/${pin}/state`).then(r => {
+      if (r && playerSession && playerSession.pin === pin) {
+        playerSession.room = r;
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(playerSession));
+        render();
+      }
+    });
+  }
+  render();
+}
+
+function submitStudentAnswer(ans) {
+  if (!playerSession || !playerSession.room) return;
+  const q = playerSession.room.question;
+  if (playerSession.answeredIdx === playerSession.room.qIndex) return;
+  playerSession.answeredIdx = playerSession.room.qIndex;
+  const ok = evaluateAnswer(q, ans);
+  playerSession.lastResult = ok;
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(playerSession));
+  const timeTaken = Math.max(1, (q.time || 20) - (playerSession.room.timeLeft || 10));
+  const ansPayload = {
+    type: "PLAYER_ANSWER",
+    pin: playerSession.pin,
+    playerId: playerSession.id,
+    answer: ans,
+    timeTaken
+  };
+  if (bc) bc.postMessage(ansPayload);
+  sendCloudPacket(ansPayload);
+  if (fbActive) {
+    fbPatch(`rooms/${playerSession.pin}/players/${playerSession.id}`, {
+      answerSubmitted: true,
+      answerQIndex: playerSession.room.qIndex,
+      answerValue: ans,
+      answerTime: timeTaken
+    });
+  }
+  render();
+}
+
+// ==================== PRACTICE MODE ====================
+function startPractice(quizId, assignmentId = null) {
+  const quiz = state.quizzes.find(q => q.id === quizId);
+  if (!quiz) return;
+  practiceState = {
+    quiz: JSON.parse(JSON.stringify(quiz)),
+    assignmentId,
+    qIndex: 0,
+    score: 0,
+    correctCount: 0,
+    answered: false,
+    isCorrect: false,
+    userAnswer: null,
+    finished: false,
+    studentName: state.students[0]?.name || "Ученик"
+  };
+  currentTab = "practice";
+  render();
+}
+
+function submitPracticeAnswer(ans) {
+  if (!practiceState || practiceState.answered) return;
+  const q = practiceState.quiz.questions[practiceState.qIndex];
+  const ok = evaluateAnswer(q, ans);
+  practiceState.answered = true;
+  practiceState.userAnswer = ans;
+  practiceState.isCorrect = ok;
+  if (ok) {
+    practiceState.correctCount += 1;
+    practiceState.score += (q.points || 1000);
+  }
+  render();
+}
+
+function nextPracticeQuestion() {
+  if (!practiceState) return;
+  if (practiceState.qIndex + 1 >= practiceState.quiz.questions.length) {
+    practiceState.finished = true;
+    const total = practiceState.quiz.questions.length;
+    const acc = Math.round((practiceState.correctCount / Math.max(1, total)) * 100);
+    if (practiceState.assignmentId) {
+      const asg = state.assignments.find(a => a.id === practiceState.assignmentId);
+      if (asg) {
+        asg.submissions.push({
+          studentName: practiceState.studentName,
+          score: practiceState.score,
+          accuracy: acc,
+          date: new Date().toISOString().slice(0, 10)
+        });
+        saveState();
+      }
+    }
+  } else {
+    practiceState.qIndex += 1;
+    practiceState.answered = false;
+    practiceState.userAnswer = null;
+  }
+  render();
+}
+
+// ==================== QUIZ BUILDER ====================
+function openBuilder(quizId = null) {
+  if (quizId) {
+    const found = state.quizzes.find(q => q.id === quizId);
+    editingQuiz = JSON.parse(JSON.stringify(found));
+  } else {
+    editingQuiz = {
+      id: "q-" + Date.now(),
+      title: "Новая викторина",
+      description: "",
+      category: "General Knowledge",
+      cover: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=800&q=80",
+      shuffleQuestions: false,
+      shuffleAnswers: false,
+      password: "",
+      maxAttempts: 0,
+      createdAt: new Date().toISOString().slice(0, 10),
+      questions: [
+        {
+          id: "fq-" + Date.now(),
+          type: "multiple_choice",
+          prompt: "Введите текст первого вопроса...",
+          time: 20,
+          points: 1000,
+          media: "",
+          explanation: "",
+          options: ["Вариант A", "Вариант B", "Вариант C", "Вариант D"],
+          correctIndex: 0
+        }
+      ]
+    };
+  }
+  currentTab = "builder";
+  render();
+}
+
+function addBuilderQuestion(type) {
+  const base = { id: "fq-" + Date.now(), type, prompt: "", time: 20, points: 1000, media: "", explanation: "" };
+  if (type === "multiple_choice") Object.assign(base, { options: ["Вариант 1", "Вариант 2", "Вариант 3", "Вариант 4"], correctIndex: 0 });
+  if (type === "multiple_select") Object.assign(base, { options: ["Вариант 1", "Вариант 2", "Вариант 3", "Вариант 4"], correctIndices: [0, 1] });
+  if (type === "true_false") Object.assign(base, { correctBool: true });
+  if (type === "open_ended") Object.assign(base, { correctText: "" });
+  if (type === "ordering") Object.assign(base, { items: ["Шаг 1", "Шаг 2", "Шаг 3"] });
+  if (type === "matching") Object.assign(base, { pairs: [{ left: "Термин 1", right: "Определение 1" }, { left: "Термин 2", right: "Определение 2" }] });
+  if (type === "poll") Object.assign(base, { options: ["Да", "Нет", "Затрудняюсь ответить"], points: 0 });
+  if (type === "word_cloud") Object.assign(base, { points: 0 });
+  if (type === "info_slide") Object.assign(base, { points: 0, time: 10 });
+  editingQuiz.questions.push(base);
+  render();
+}
+
+function saveBuilderQuiz() {
+  if (!editingQuiz.title.trim()) return showToast("Укажите название викторины");
+  const idx = state.quizzes.findIndex(q => q.id === editingQuiz.id);
+  if (idx >= 0) state.quizzes[idx] = editingQuiz;
+  else state.quizzes.unshift(editingQuiz);
+  saveState();
+  showToast("Викторина успешно сохранена!");
+  currentTab = "quizzes";
+  render();
+}
+
+// ==================== EXPORT CSV & EXCEL ====================
+function exportReportCsv(repId) {
+  const rep = state.reports.find(r => r.id === repId) || state.reports[0];
+  if (!rep) return;
+  const rows = [["Ученик", "Правильных", "Всего вопросов", "Баллы", "Точность %", "Среднее время"]];
+  rep.results.forEach(r => rows.push([r.name, r.correct, r.total, r.score, r.accuracy + "%", r.avgTime]));
+  const csv = "﻿" + rows.map(r => r.join(";")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `report_${rep.id}.csv`;
+  a.click();
+}
+
+function exportReportExcel(repId) {
+  const rep = state.reports.find(r => r.id === repId) || state.reports[0];
+  if (!rep || typeof XLSX === "undefined") return;
+  const data = rep.results.map((r, i) => ({
+    "Место": i + 1,
+    "Ученик": r.name,
+    "Правильных ответов": r.correct,
+    "Всего вопросов": r.total,
+    "Баллы": r.score,
+    "Процент": r.accuracy + "%",
+    "Среднее время": r.avgTime
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Результаты");
+  XLSX.writeFile(wb, `MyQuiz_Report_${rep.id}.xlsx`);
+}
+
+// ==================== AI GENERATOR ====================
+async function runAiGenerator() {
+  const topic = document.getElementById("ai-topic").value.trim();
+  const count = Number(document.getElementById("ai-count").value) || 5;
+  const diff = document.getElementById("ai-diff").value;
+  if (!topic) return showToast("Введите тему или вставьте учебный текст");
+  if (!state.teacher.geminiKey) {
+    showToast("Укажите Gemini API ключ в разделе Settings для генерации через ИИ");
+    return;
+  }
+  const btn = document.getElementById("ai-gen-btn");
+  btn.disabled = true;
+  btn.textContent = "Генерация вопросов...";
+  try {
+    const prompt = `Create ${count} quiz questions in ${state.lang} about "${topic}" (difficulty: ${diff}). Return ONLY valid JSON array of objects with fields: type ("multiple_choice"), prompt, time (20), points (1000), explanation, options (array of 4 strings), correctIndex (0-3).`;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${state.teacher.geminiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const json = await res.json();
+    const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const cleaned = rawText.replace(/```json|```/g, "").trim();
+    const questions = JSON.parse(cleaned).map((q, i) => ({ ...q, id: "ai-" + Date.now() + "-" + i, media: "" }));
+    editingQuiz = {
+      id: "q-ai-" + Date.now(),
+      title: `AI: ${topic.slice(0, 40)}`,
+      description: `Сгенерировано ИИ (${diff})`,
+      category: "General Knowledge",
+      cover: "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=800&q=80",
+      shuffleQuestions: false,
+      shuffleAnswers: false,
+      password: "",
+      maxAttempts: 0,
+      createdAt: new Date().toISOString().slice(0, 10),
+      questions
+    };
+    currentTab = "builder";
+    showToast("Вопросы созданы! Проверьте их в редакторе.");
+    render();
+  } catch (err) {
+    showToast("Ошибка API: проверьте корректность ключа в Settings");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Сгенерировать тест"; }
+  }
+}
+
+// ==================== RENDERING COMPONENTS ====================
+function renderQuestionInteractive(q, onAnswerCallback, disabled = false, selectedAns = null) {
+  if (!q) return "";
+  const mediaHtml = q.media ? `<img src="${q.media}" class="max-h-52 rounded-xl mx-auto mb-4 object-contain border border-slate-200" />` : "";
+
+  if (q.type === "info_slide") {
+    return `
+      ${mediaHtml}
+      <div class="p-6 bg-indigo-50 border border-indigo-100 rounded-2xl text-center">
+        <p class="text-lg font-medium text-indigo-950">${q.prompt}</p>
+        ${!disabled ? `<button onclick="${onAnswerCallback}(true)" class="btn-primary px-6 py-3 mt-4">Понятно, далее</button>` : ""}
+      </div>`;
+  }
+
+  if (q.type === "multiple_choice" || q.type === "poll") {
+    const colors = ["bg-rose-500 hover:bg-rose-600", "bg-blue-500 hover:bg-blue-600", "bg-amber-500 hover:bg-amber-600", "bg-emerald-500 hover:bg-emerald-600"];
+    return `
+      ${mediaHtml}
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${(q.options || []).map((opt, idx) => `
+          <button ${disabled ? "disabled" : ""} onclick="${onAnswerCallback}(${idx})"
+            class="${colors[idx % 4]} text-white p-4 rounded-2xl font-semibold text-left flex items-center gap-3 shadow-sm transition transform active:scale-98 ${selectedAns === idx ? 'ring-4 ring-slate-900' : ''}">
+            <span class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center font-bold">${String.fromCharCode(65 + idx)}</span>
+            <span class="text-base md:text-lg">${opt}</span>
+          </button>
+        `).join("")}
+      </div>`;
+  }
+
+  if (q.type === "multiple_select") {
+    return `
+      ${mediaHtml}
+      <div id="ms-box" class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+        ${(q.options || []).map((opt, idx) => `
+          <label class="flex items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 cursor-pointer bg-white">
+            <input type="checkbox" value="${idx}" class="w-5 h-5 accent-indigo-600 ms-chk" ${disabled ? "disabled" : ""}>
+            <span class="font-semibold text-slate-800">${opt}</span>
+          </label>
+        `).join("")}
+      </div>
+      ${!disabled ? `<button onclick="${onAnswerCallback}(Array.from(document.querySelectorAll('.ms-chk:checked')).map(c => Number(c.value)))" class="btn-primary px-6 py-3 w-full md:w-auto">${t("submitAnswer")}</button>` : ""}`;
+  }
+
+  if (q.type === "true_false") {
+    return `
+      ${mediaHtml}
+      <div class="grid grid-cols-2 gap-4">
+        <button ${disabled ? "disabled" : ""} onclick="${onAnswerCallback}(true)" class="bg-emerald-500 hover:bg-emerald-600 text-white py-6 rounded-2xl text-xl font-bold shadow-sm">TRUE / ПРАВДА</button>
+        <button ${disabled ? "disabled" : ""} onclick="${onAnswerCallback}(false)" class="bg-rose-500 hover:bg-rose-600 text-white py-6 rounded-2xl text-xl font-bold shadow-sm">FALSE / ЛОЖЬ</button>
+      </div>`;
+  }
+
+  if (q.type === "open_ended" || q.type === "word_cloud") {
+    return `
+      ${mediaHtml}
+      <div class="flex flex-col sm:flex-row gap-3">
+        <input id="open-ans-input" type="text" ${disabled ? "disabled" : ""} placeholder="${q.type === 'word_cloud' ? 'Введите 1–2 слова...' : 'Введите ваш ответ...'}"
+          class="flex-1 px-4 py-3.5 rounded-xl border-2 border-slate-200 focus:border-indigo-600 outline-none text-lg font-medium" />
+        ${!disabled ? `<button onclick="${onAnswerCallback}(document.getElementById('open-ans-input').value)" class="btn-primary px-6 py-3.5">${t("submitAnswer")}</button>` : ""}
+      </div>`;
+  }
+
+  if (q.type === "ordering") {
+    const shuffled = [...(q.items || [])].sort(() => 0.5 - Math.random());
+    return `
+      ${mediaHtml}
+      <p class="text-xs text-slate-500 mb-2">Используйте стрелки, чтобы расставить элементы сверху вниз в правильном порядке:</p>
+      <div id="order-list" class="space-y-2 mb-4">
+        ${shuffled.map((item, i) => `
+          <div class="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-200 rounded-xl order-item" data-val="${item}">
+            <span class="font-semibold text-slate-800">${item}</span>
+            <div class="flex gap-1">
+              <button type="button" onclick="moveOrderItem(this, -1)" class="p-1.5 bg-white border rounded-lg hover:bg-slate-100">▲</button>
+              <button type="button" onclick="moveOrderItem(this, 1)" class="p-1.5 bg-white border rounded-lg hover:bg-slate-100">▼</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+      ${!disabled ? `<button onclick="${onAnswerCallback}(Array.from(document.querySelectorAll('#order-list .order-item')).map(el => el.dataset.val))" class="btn-primary px-6 py-3">${t("submitAnswer")}</button>` : ""}`;
+  }
+
+  if (q.type === "matching") {
+    const rights = [...(q.pairs || []).map(p => p.right)].sort(() => 0.5 - Math.random());
+    return `
+      ${mediaHtml}
+      <div class="space-y-3 mb-4">
+        ${(q.pairs || []).map((pair, idx) => `
+          <div class="grid grid-cols-2 gap-3 items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div class="font-semibold text-slate-800">${pair.left}</div>
+            <select class="match-sel px-3 py-2 rounded-lg border border-slate-300 bg-white font-medium" data-expected="${pair.right}">
+              <option value="">— Выберите пару —</option>
+              ${rights.map(r => `<option value="${r}">${r}</option>`).join("")}
+            </select>
+          </div>
+        `).join("")}
+      </div>
+      ${!disabled ? `<button onclick="${onAnswerCallback}(Array.from(document.querySelectorAll('.match-sel')).every(s => s.value === s.dataset.expected))" class="btn-primary px-6 py-3">${t("submitAnswer")}</button>` : ""}`;
+  }
+  return "";
+}
+
+function moveOrderItem(btn, dir) {
+  const row = btn.closest(".order-item");
+  const parent = row.parentElement;
+  if (dir === -1 && row.previousElementSibling) parent.insertBefore(row, row.previousElementSibling);
+  if (dir === 1 && row.nextElementSibling) parent.insertBefore(row.nextElementSibling, row);
+}
+
+// ==================== PLAYER FULLSCREEN VIEW ====================
+function renderPlayerScreen() {
+  const avatars = ["🚀", "🦊", "🐼", "🦁", "🦄", "🐸", "🐯", "🐙", "🦉", "⚡"];
+  const nicks = ["SuperStudent", "QuizMaster", "AlgaBishkek", "BrainStorm", "StarLearner", "SmartFox"];
+
+  if (!playerSession || playerSession.step === "join") {
+    const pinVal = playerSession?.pin || "";
+    const curAvatar = playerSession?.avatar || "🚀";
+    return `
+      <div class="min-h-screen bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl fade-in">
+          <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center gap-2 font-extrabold text-xl text-indigo-600">
+              <i data-lucide="zap" class="w-6 h-6"></i> MyQuiz Pro
+            </div>
+            <button onclick="playerSession=null; currentTab='dashboard'; render()" class="text-xs font-semibold text-slate-400 hover:text-slate-700">Кабинет учителя →</button>
+          </div>
+          <h1 class="text-2xl font-extrabold text-slate-900 mb-1">Быстрый вход в игру</h1>
+          <p class="text-sm text-slate-500 mb-5">Введите PIN с доски или отсканируйте QR-код учителя</p>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">${t("enterPin")}</label>
+              <input id="player-pin-input" type="tel" maxlength="6" value="${pinVal}" placeholder="000000"
+                class="w-full text-center text-3xl font-extrabold tracking-widest py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-600 outline-none" />
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label class="text-xs font-bold uppercase text-slate-500">${t("enterName")}</label>
+                <button type="button" onclick="document.getElementById('player-name-input').value='${nicks[Math.floor(Math.random()*nicks.length)]}' + Math.floor(10+Math.random()*89)"
+                  class="text-xs font-semibold text-indigo-600 hover:underline">Случайный ник</button>
+              </div>
+              <input id="player-name-input" type="text" value="${playerSession?.name || ''}" placeholder="Например: Айдана"
+                class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-600 outline-none text-lg font-semibold" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-2">${t("chooseAvatar")}</label>
+              <div class="grid grid-cols-5 gap-2">
+                ${avatars.map(av => `
+                  <button type="button" onclick="playerSession={...(playerSession||{pin:document.getElementById('player-pin-input').value,name:document.getElementById('player-name-input').value}), avatar:'${av}'}; render()"
+                    class="text-2xl py-2 rounded-xl border-2 ${curAvatar === av ? 'border-indigo-600 bg-indigo-50' : 'border-slate-100 hover:bg-slate-50'}">${av}</button>
+                `).join("")}
+              </div>
+            </div>
+
+            <button onclick="submitStudentJoin()" class="w-full btn-primary py-4 text-lg shadow-lg shadow-indigo-200 mt-2">
+              ${t("joinGame")} 🚀
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const room = playerSession.room || {};
+  const me = (room.players || []).find(p => p.id === playerSession.id) || { score: 0, eliminated: false };
+
+  return `
+    <div class="min-h-screen bg-slate-900 text-white flex flex-col">
+      <header class="px-4 py-3 bg-slate-800/80 border-b border-slate-700 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">${playerSession.avatar}</span>
+          <div>
+            <div class="font-bold text-sm leading-tight">${playerSession.name}</div>
+            <div class="text-xs text-slate-400">PIN: ${playerSession.pin}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="bg-indigo-600 px-3.5 py-1.5 rounded-xl font-extrabold text-sm">${me.score} pts</div>
+          <button onclick="sessionStorage.removeItem('${SESSION_KEY}'); playerSession=null; currentTab='dashboard'; render()" class="text-xs text-slate-400 hover:text-white">Выйти</button>
+        </div>
+      </header>
+
+      <main class="flex-1 flex items-center justify-center p-4">
+        ${me.eliminated ? `
+          <div class="text-center max-w-md bg-slate-800 p-8 rounded-3xl border border-rose-500/40">
+            <div class="text-5xl mb-3">💥</div>
+            <h2 class="text-2xl font-extrabold text-rose-400 mb-2">Вы выбыли из раунда!</h2>
+            <p class="text-slate-300 text-sm">Режим ${room.mode}: следите за финалом на общем экране.</p>
+          </div>
+        ` : room.status === "lobby" ? `
+          <div class="text-center max-w-md">
+            <div class="w-20 h-20 rounded-3xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-4xl mx-auto mb-5 animate-bounce">${playerSession.avatar}</div>
+            <h2 class="text-2xl font-extrabold mb-2">Вы в игре!</h2>
+            <p class="text-slate-400">Смотрите на экран учителя. Игра скоро начнётся...</p>
+          </div>
+        ` : room.status === "question" && room.question ? `
+          <div class="w-full max-w-2xl bg-white text-slate-900 rounded-3xl p-5 sm:p-7 shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+              <span class="badge bg-indigo-100 text-indigo-700">Вопрос ${room.qIndex + 1} / ${room.totalQuestions}</span>
+              <span class="font-extrabold text-rose-600 text-lg">⏱ ${room.timeLeft}s</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold mb-5">${room.question.prompt}</h2>
+            ${playerSession.answeredIdx === room.qIndex ? `
+              <div class="p-6 rounded-2xl text-center ${playerSession.lastResult ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}">
+                <div class="text-4xl mb-2">${playerSession.lastResult ? '🎉' : '❌'}</div>
+                <div class="text-xl font-extrabold">${playerSession.lastResult ? t("correct") : t("incorrect")}</div>
+                <p class="text-sm mt-1 opacity-80">Ожидаем остальных игроков...</p>
+              </div>
+            ` : renderQuestionInteractive(room.question, "submitStudentAnswer", false)}
+          </div>
+        ` : `
+          <div class="text-center max-w-md bg-slate-800 p-8 rounded-3xl border border-slate-700">
+            <div class="text-5xl mb-3">🏆</div>
+            <h2 class="text-2xl font-extrabold mb-2">${room.status === "finished" ? "Игра завершена!" : "Раунд окончен"}</h2>
+            <p class="text-indigo-400 font-bold text-xl mb-2">Ваш счёт: ${me.score} баллов</p>
+            <p class="text-slate-400 text-sm">Посмотрите таблицу лидеров на экране учителя.</p>
+          </div>
+        `}
+      </main>
+    </div>`;
+}
+
+// ==================== HOST LIVE SCREEN ====================
+function renderHostScreen() {
+  if (!hostSession) return "";
+  const sortedPlayers = [...hostSession.players].sort((a, b) => b.score - a.score);
+  const q = hostSession.quiz.questions[hostSession.qIndex];
+  const answeredCount = hostSession.players.filter(p => p.answeredCurrent).length;
+
+  return `
+    <div class="min-h-screen bg-slate-50 flex flex-col">
+      <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button onclick="clearInterval(hostTimerInterval); hostSession=null; currentTab='dashboard'; render()" class="btn-secondary px-3 py-2 text-sm">← Выйти</button>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="badge bg-indigo-100 text-indigo-700">${hostSession.mode}</span>
+              <span class="text-xs font-bold text-slate-400">PIN: ${hostSession.pin}</span>
+            </div>
+            <h1 class="font-extrabold text-lg text-slate-900">${hostSession.quiz.title}</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          ${hostSession.status === "lobby" ? `
+            <button onclick="startHostQuestion(0)" class="btn-primary px-6 py-2.5 flex items-center gap-2 shadow-md">
+              <i data-lucide="play" class="w-4 h-4"></i> ${t("startGame")}
+            </button>
+          ` : hostSession.status === "question" ? `
+            <button onclick="toggleHostPause()" class="btn-secondary px-4 py-2 text-sm">${hostSession.paused ? t("resumeGame") : t("pauseGame")}</button>
+            <button onclick="clearInterval(hostTimerInterval); hostSession.status='leaderboard'; broadcastHostState(); render()" class="btn-primary px-4 py-2 text-sm">Показать рейтинг</button>
+          ` : hostSession.status === "leaderboard" ? `
+            <button onclick="startHostQuestion(${hostSession.qIndex + 1})" class="btn-primary px-5 py-2.5 text-sm">${t("nextQuestion")} →</button>
+          ` : `
+            <button onclick="currentTab='reports'; hostSession=null; render()" class="btn-primary px-5 py-2.5 text-sm">Открыть отчёт</button>
+          `}
+        </div>
+      </header>
+
+      <main class="flex-1 max-w-6xl w-full mx-auto p-6">
+        ${hostSession.status === "lobby" ? `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 card p-6 text-center flex flex-col items-center justify-center">
+              <span class="badge bg-emerald-100 text-emerald-700 mb-3">${t("scanToJoin")}</span>
+              <div id="host-qr-box" class="p-3 bg-white border-2 border-slate-100 rounded-2xl mb-4"></div>
+              <div class="text-xs font-bold uppercase text-slate-400">GAME PIN</div>
+              <div class="text-5xl font-extrabold tracking-widest text-indigo-600 my-1">${hostSession.pin}</div>
+              <div class="flex flex-wrap justify-center gap-2 mt-4 w-full">
+                <button onclick="openQrModal()" class="btn-secondary px-3 py-2 text-xs flex items-center gap-1.5">
+                  <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> ${t("enlargeQr")}
+                </button>
+                <button onclick="copyJoinLink()" class="btn-secondary px-3 py-2 text-xs flex items-center gap-1.5">
+                  <i data-lucide="link" class="w-3.5 h-3.5"></i> ${t("copyLink")}
+                </button>
+                <button onclick="openStudentInNewTab()" class="btn-primary px-3 py-2 text-xs flex items-center gap-1.5">
+                  <i data-lucide="external-link" class="w-3.5 h-3.5"></i> ${t("openStudentTab")}
+                </button>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 card p-6 flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="font-extrabold text-lg">${t("playersConnected")}: <span class="text-indigo-600">${hostSession.players.length}</span></h2>
+                <span class="text-xs font-semibold ${fbActive ? 'text-emerald-600' : 'text-amber-600'}" id="sync-mode-label">${fbActive ? '☁️ Облако Firebase активно (разные телефоны)' : '🌐 Авто-облако по PIN активно (без регистрации)'}</span>
+              </div>
+              ${hostSession.players.length === 0 ? `
+                <div class="flex-1 flex flex-col items-center justify-center text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  <div class="text-4xl mb-3">📱</div>
+                  <p class="font-bold text-slate-700">${t("waitingPlayers")}</p>
+                  <p class="text-xs text-slate-500 max-w-sm mt-1">Ученики могут отсканировать QR-код камерой телефона или нажать «Открыть экран ученика» для проверки в соседней вкладке.</p>
+                </div>
+              ` : `
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  ${hostSession.players.map(p => `
+                    <div class="p-3.5 bg-indigo-50/60 border border-indigo-100 rounded-2xl flex items-center gap-2.5 fade-in">
+                      <span class="text-2xl">${p.avatar}</span>
+                      <span class="font-bold text-slate-800 truncate">${p.name}</span>
+                    </div>
+                  `).join("")}
+                </div>
+              `}
+            </div>
+          </div>
+        ` : hostSession.status === "question" && q ? `
+          <div class="card p-6 sm:p-8">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+              <span class="badge bg-indigo-100 text-indigo-700 text-sm">Вопрос ${hostSession.qIndex + 1} из ${hostSession.quiz.questions.length}</span>
+              <div class="flex items-center gap-6">
+                <div class="text-center">
+                  <div class="text-2xl font-extrabold text-slate-900">${answeredCount} / ${hostSession.players.length}</div>
+                  <div class="text-xs text-slate-400">Ответили</div>
+                </div>
+                <div class="w-16 h-16 rounded-2xl bg-rose-50 border-2 border-rose-200 flex items-center justify-center text-2xl font-extrabold text-rose-600">
+                  ${hostSession.timeLeft}
+                </div>
+              </div>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-6">${q.prompt}</h2>
+            ${renderQuestionInteractive(q, "void", true)}
+          </div>
+        ` : `
+          <div class="card p-6 sm:p-8 max-w-3xl mx-auto">
+            <h2 class="text-2xl font-extrabold text-center mb-6">🏆 ${t("leaderboard")}</h2>
+            ${sortedPlayers.length === 0 ? `<p class="text-center text-slate-500">Нет подключённых участников.</p>` : `
+              <div class="space-y-3">
+                ${sortedPlayers.map((p, idx) => {
+                  const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx+1}`;
+                  return `
+                    <div class="flex items-center justify-between p-4 rounded-2xl ${idx === 0 ? 'bg-amber-50 border-2 border-amber-300' : 'bg-slate-50 border border-slate-200'}">
+                      <div class="flex items-center gap-3">
+                        <span class="text-2xl font-extrabold w-8">${medal}</span>
+                        <span class="text-2xl">${p.avatar}</span>
+                        <div>
+                          <div class="font-bold text-slate-900">${p.name}</div>
+                          <div class="text-xs text-slate-500">Правильных: ${p.correct} ${p.eliminated ? '• Выбыл' : ''}</div>
+                        </div>
+                      </div>
+                      <div class="text-xl font-extrabold text-indigo-600">${p.score} pts</div>
+                    </div>`;
+                }).join("")}
+              </div>
+            `}
+          </div>
+        `}
+      </main>
+    </div>`;
+}
+
+// ==================== MAIN TEACHER SAAS SHELL ====================
+function renderMainLayout() {
+  const navItems = [
+    { id: "dashboard", icon: "layout-dashboard", label: t("dashboard") },
+    { id: "quizzes", icon: "folder-kanban", label: t("myQuizzes") },
+    { id: "builder", icon: "plus-circle", label: t("createQuiz") },
+    { id: "explore", icon: "compass", label: t("explore") },
+    { id: "assignments", icon: "clipboard-check", label: t("assignments") },
+    { id: "reports", icon: "bar-chart-3", label: t("reports") },
+    { id: "students", icon: "users", label: t("students") },
+    { id: "settings", icon: "settings", label: t("settings") }
+  ];
+
+  let contentHtml = "";
+
+  if (currentTab === "dashboard") {
+    const totalGames = state.reports.length;
+    const avgAcc = state.reports.length ? Math.round(state.reports.reduce((s, r) => s + r.avgAccuracy, 0) / state.reports.length) : 0;
+    contentHtml = `
+      <div class="space-y-6 fade-in">
+        <div class="card p-6 sm:p-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-0 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div>
+            <span class="badge bg-white/20 text-white mb-3">${state.teacher.school} • ${state.teacher.className}</span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold mb-2">${t("welcomeTeacher")}</h1>
+            <p class="text-indigo-100 max-w-2xl text-sm sm:text-base">${t("welcomeSub")}</p>
+          </div>
+          <div class="flex flex-wrap gap-3 shrink-0">
+            <button onclick="openBuilder()" class="bg-white text-indigo-600 hover:bg-indigo-50 font-bold px-5 py-3 rounded-xl shadow-sm flex items-center gap-2">
+              <i data-lucide="plus" class="w-4 h-4"></i> ${t("createNewQuiz")}
+            </button>
+            <button onclick="launchHostGame(state.quizzes[0]?.id, 'CLASSIC')" class="bg-indigo-900/40 hover:bg-indigo-900/60 text-white border border-white/25 font-bold px-5 py-3 rounded-xl flex items-center gap-2">
+              <i data-lucide="qr-code" class="w-4 h-4"></i> ${t("hostLiveGame")}
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card p-5">
+            <div class="text-xs font-bold uppercase text-slate-400 mb-1">${t("statQuizzes")}</div>
+            <div class="text-3xl font-extrabold text-slate-900">${state.quizzes.length}</div>
+          </div>
+          <div class="card p-5">
+            <div class="text-xs font-bold uppercase text-slate-400 mb-1">${t("statStudents")}</div>
+            <div class="text-3xl font-extrabold text-indigo-600">${state.students.length}</div>
+          </div>
+          <div class="card p-5">
+            <div class="text-xs font-bold uppercase text-slate-400 mb-1">${t("statGames")}</div>
+            <div class="text-3xl font-extrabold text-emerald-600">${totalGames}</div>
+          </div>
+          <div class="card p-5">
+            <div class="text-xs font-bold uppercase text-slate-400 mb-1">${t("statAvgScore")}</div>
+            <div class="text-3xl font-extrabold text-amber-500">${avgAcc}%</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 card p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-extrabold text-lg">${t("recentQuizzes")}</h2>
+              <button onclick="currentTab='quizzes'; render()" class="text-sm font-semibold text-indigo-600 hover:underline">Все →</button>
+            </div>
+            <div class="space-y-3">
+              ${state.quizzes.slice(0, 4).map(q => `
+                <div class="p-4 rounded-2xl border border-slate-200 hover:border-indigo-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="badge bg-slate-100 text-slate-700">${q.category}</span>
+                      <span class="text-xs text-slate-400">${q.questions.length} ${t("questions")}</span>
+                    </div>
+                    <div class="font-bold text-slate-900">${q.title}</div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="startPractice('${q.id}')" class="btn-secondary px-3 py-2 text-xs">${t("play")}</button>
+                    <button onclick="launchHostGame('${q.id}', 'CLASSIC')" class="btn-primary px-3.5 py-2 text-xs flex items-center gap-1">
+                      <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> ${t("host")}
+                    </button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 card p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-extrabold text-lg">${t("recentResults")}</h2>
+              <button onclick="currentTab='reports'; render()" class="text-sm font-semibold text-indigo-600 hover:underline">Отчёты →</button>
+            </div>
+            ${state.reports.length === 0 ? `<p class="text-sm text-slate-500">Пока нет завершённых игр.</p>` : `
+              <div class="space-y-3">
+                ${state.reports.slice(0, 3).map(r => `
+                  <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                    <div class="flex justify-between items-start mb-1">
+                      <div class="font-bold text-sm text-slate-900">${r.quizTitle}</div>
+                      <span class="badge bg-emerald-100 text-emerald-700">${r.avgAccuracy}%</span>
+                    </div>
+                    <div class="text-xs text-slate-500">${r.date} • ${r.playersCount} уч. • ${r.mode}</div>
+                  </div>
+                `).join("")}
+              </div>
+            `}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  else if (currentTab === "quizzes") {
+    const modes = ["CLASSIC", "BATTLE ROYALE", "SURVIVAL", "RACE", "GOLD RUSH"];
+    contentHtml = `
+      <div class="space-y-6 fade-in">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <h1 class="text-2xl font-extrabold">${t("myQuizzes")} (${state.quizzes.length})</h1>
+          <button onclick="openBuilder()" class="btn-primary px-5 py-2.5 flex items-center gap-2">
+            <i data-lucide="plus" class="w-4 h-4"></i> ${t("createNewQuiz")}
+          </button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          ${state.quizzes.map(q => `
+            <div class="card overflow-hidden flex flex-col">
+              <img src="${q.cover}" class="h-40 w-full object-cover bg-slate-100" />
+              <div class="p-5 flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="badge bg-indigo-50 text-indigo-700">${q.category}</span>
+                  <span class="text-xs font-semibold text-slate-400">${q.questions.length} ${t("questions")}</span>
+                </div>
+                <h3 class="font-extrabold text-lg text-slate-900 mb-1">${q.title}</h3>
+                <p class="text-xs text-slate-500 line-clamp-2 mb-4 flex-1">${q.description || "Без описания"}</p>
+                <div class="mb-3">
+                  <label class="text-[11px] font-bold uppercase text-slate-400 block mb-1">Игровой режим Live:</label>
+                  <select id="mode-${q.id}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50">
+                    ${modes.map(m => `<option value="${m}">${m}</option>`).join("")}
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2 mb-2">
+                  <button onclick="startPractice('${q.id}')" class="btn-secondary py-2 text-xs">Practice</button>
+                  <button onclick="launchHostGame('${q.id}', document.getElementById('mode-${q.id}').value)" class="btn-primary py-2 text-xs flex items-center justify-center gap-1">
+                    <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Host Live
+                  </button>
+                </div>
+                <div class="flex justify-between pt-2 border-t border-slate-100 text-xs">
+                  <button onclick="openBuilder('${q.id}')" class="text-slate-600 hover:text-indigo-600 font-semibold">${t("edit")}</button>
+                  <button onclick="state.quizzes=state.quizzes.filter(x=>x.id!=='${q.id}'); saveState(); render()" class="text-rose-500 hover:underline font-semibold">${t("delete")}</button>
+                </div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>`;
+  }
+
+  else if (currentTab === "builder") {
+    if (!editingQuiz) openBuilder();
+    const qTypes = [
+      { id: "multiple_choice", label: "Multiple Choice" },
+      { id: "multiple_select", label: "Multiple Select" },
+      { id: "true_false", label: "True / False" },
+      { id: "open_ended", label: "Open Ended" },
+      { id: "ordering", label: "Ordering" },
+      { id: "matching", label: "Matching" },
+      { id: "poll", label: "Poll" },
+      { id: "word_cloud", label: "Word Cloud" },
+      { id: "info_slide", label: "Info Slide" }
+    ];
+    contentHtml = `
+      <div class="space-y-6 fade-in max-w-4xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <h1 class="text-2xl font-extrabold">Конструктор викторин</h1>
+          <div class="flex gap-2">
+            <button onclick="saveBuilderQuiz()" class="btn-primary px-5 py-2.5 flex items-center gap-2">
+              <i data-lucide="save" class="w-4 h-4"></i> ${t("saveQuiz")}
+            </button>
+          </div>
+        </div>
+
+        <div class="card p-6 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Название викторины</label>
+              <input type="text" value="${editingQuiz.title}" oninput="editingQuiz.title=this.value" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Категория</label>
+              <select onchange="editingQuiz.category=this.value" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 font-semibold bg-white">
+                ${["Mathematics","English","Arabic","Science","History","Geography","General Knowledge","Literature","Grammar","Vocabulary"].map(c =>
+                  `<option value="${c}" ${editingQuiz.category===c?'selected':''}>${c}</option>`
+                ).join("")}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Описание</label>
+            <input type="text" value="${editingQuiz.description}" oninput="editingQuiz.description=this.value" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          ${editingQuiz.questions.map((q, idx) => `
+            <div class="card p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">${idx + 1}</span>
+                  <span class="badge bg-slate-100 text-slate-700">${q.type}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <select onchange="editingQuiz.questions[${idx}].time=Number(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold">
+                    ${[10,15,20,30,45,60].map(sec => `<option value="${sec}" ${q.time===sec?'selected':''}>⏱ ${sec}s</option>`).join("")}
+                  </select>
+                  <select onchange="editingQuiz.questions[${idx}].points=Number(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold">
+                    ${[0,500,1000,1500,2000].map(pt => `<option value="${pt}" ${q.points===pt?'selected':''}>★ ${pt} pts</option>`).join("")}
+                  </select>
+                  <button onclick="editingQuiz.questions.splice(${idx+1},0,JSON.parse(JSON.stringify(editingQuiz.questions[${idx}]))); render()" title="Дублировать" class="p-1.5 text-slate-500 hover:text-indigo-600"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                  <button onclick="editingQuiz.questions.splice(${idx},1); render()" title="Удалить" class="p-1.5 text-slate-500 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+
+              <input type="text" value="${q.prompt}" oninput="editingQuiz.questions[${idx}].prompt=this.value" placeholder="Текст вопроса..." class="w-full px-4 py-3 rounded-xl border border-slate-300 font-bold" />
+              <input type="text" value="${q.media || ''}" oninput="editingQuiz.questions[${idx}].media=this.value" placeholder="URL изображения или GIF (необязательно)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs" />
+
+              ${(q.type === "multiple_choice" || q.type === "poll") ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  ${q.options.map((opt, oIdx) => `
+                    <div class="flex items-center gap-2">
+                      ${q.type === "multiple_choice" ? `<input type="radio" name="corr-${idx}" ${q.correctIndex===oIdx?'checked':''} onchange="editingQuiz.questions[${idx}].correctIndex=${oIdx}" class="w-4 h-4 accent-emerald-600">` : ''}
+                      <input type="text" value="${opt}" oninput="editingQuiz.questions[${idx}].options[${oIdx}]=this.value" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm font-medium" />
+                    </div>
+                  `).join("")}
+                </div>
+              ` : q.type === "multiple_select" ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  ${q.options.map((opt, oIdx) => `
+                    <div class="flex items-center gap-2">
+                      <input type="checkbox" ${q.correctIndices.includes(oIdx)?'checked':''} onchange="const arr=editingQuiz.questions[${idx}].correctIndices; if(this.checked){if(!arr.includes(${oIdx}))arr.push(${oIdx})}else{editingQuiz.questions[${idx}].correctIndices=arr.filter(x=>x!==${oIdx})}" class="w-4 h-4 accent-emerald-600">
+                      <input type="text" value="${opt}" oninput="editingQuiz.questions[${idx}].options[${oIdx}]=this.value" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm font-medium" />
+                    </div>
+                  `).join("")}
+                </div>
+              ` : q.type === "true_false" ? `
+                <div class="flex gap-4">
+                  <label class="flex items-center gap-2 font-semibold text-sm"><input type="radio" name="tf-${idx}" ${q.correctBool?'checked':''} onchange="editingQuiz.questions[${idx}].correctBool=true"> True (Правда)</label>
+                  <label class="flex items-center gap-2 font-semibold text-sm"><input type="radio" name="tf-${idx}" ${!q.correctBool?'checked':''} onchange="editingQuiz.questions[${idx}].correctBool=false"> False (Ложь)</label>
+                </div>
+              ` : q.type === "open_ended" ? `
+                <input type="text" value="${q.correctText}" oninput="editingQuiz.questions[${idx}].correctText=this.value" placeholder="Правильный текстовый ответ" class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40 text-sm font-semibold" />
+              ` : q.type === "ordering" ? `
+                <div class="space-y-2">
+                  <div class="text-xs text-slate-400">Введите элементы в ПРАВИЛЬНОМ порядке (сверху вниз):</div>
+                  ${q.items.map((it, iIdx) => `<input type="text" value="${it}" oninput="editingQuiz.questions[${idx}].items[${iIdx}]=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />`).join("")}
+                </div>
+              ` : q.type === "matching" ? `
+                <div class="space-y-2">
+                  ${q.pairs.map((pr, pIdx) => `
+                    <div class="grid grid-cols-2 gap-2">
+                      <input type="text" value="${pr.left}" oninput="editingQuiz.questions[${idx}].pairs[${pIdx}].left=this.value" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                      <input type="text" value="${pr.right}" oninput="editingQuiz.questions[${idx}].pairs[${pIdx}].right=this.value" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                    </div>
+                  `).join("")}
+                </div>
+              ` : ``}
+
+              <input type="text" value="${q.explanation || ''}" oninput="editingQuiz.questions[${idx}].explanation=this.value" placeholder="Пояснение для режима самообучения (Practice Mode)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50" />
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="card p-5">
+          <div class="text-xs font-bold uppercase text-slate-400 mb-3">${t("addQuestion")}:</div>
+          <div class="flex flex-wrap gap-2">
+            ${qTypes.map(qt => `<button onclick="addBuilderQuestion('${qt.id}')" class="btn-secondary px-3.5 py-2 text-xs">+ ${qt.label}</button>`).join("")}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  else if (currentTab === "explore") {
+    const cats = ["All", "English", "Arabic", "Mathematics", "Science", "History", "Geography", "General Knowledge", "Literature", "Grammar", "Vocabulary"];
+    const filtered = state.quizzes.filter(q => {
+      const mCat = exploreFilter.category === "All" || q.category === exploreFilter.category;
+      const mSearch = q.title.toLowerCase().includes(exploreFilter.search.toLowerCase());
+      return mCat && mSearch;
+    });
+    contentHtml = `
+      <div class="space-y-6 fade-in">
+        <div class="card p-6 bg-gradient-to-r from-slate-900 to-indigo-950 text-white border-0">
+          <h2 class="text-xl font-extrabold mb-2">✨ ${t("aiGenerator")}</h2>
+          <p class="text-xs text-slate-300 mb-4">Создайте тест по теме или учебному тексту с помощью Gemini API и сразу откройте в редакторе.</p>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <input id="ai-topic" type="text" placeholder="Тема (например: История Великого Шёлкового пути)" class="md:col-span-2 px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-400 text-sm outline-none" />
+            <select id="ai-diff" class="px-3 py-2.5 rounded-xl bg-slate-800 border border-white/20 text-white text-sm">
+              <option value="Easy">Easy</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
+            <div class="flex gap-2">
+              <input id="ai-count" type="number" value="5" min="1" max="15" class="w-16 px-3 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-sm text-center" />
+              <button id="ai-gen-btn" onclick="runAiGenerator()" class="flex-1 bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-4 py-2.5 rounded-xl text-sm">Создать</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input type="text" value="${exploreFilter.search}" oninput="exploreFilter.search=this.value; render()" placeholder="Поиск викторин по названию..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+          <div class="flex gap-2 overflow-x-auto pb-1">
+            ${cats.map(c => `<button onclick="exploreFilter.category='${c}'; render()" class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap ${exploreFilter.category===c?'bg-indigo-600 text-white':'bg-white border border-slate-200 text-slate-600'}">${c}</button>`).join("")}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          ${filtered.map(q => `
+            <div class="card p-5 flex flex-col justify-between">
+              <div>
+                <span class="badge bg-indigo-50 text-indigo-700 mb-2">${q.category}</span>
+                <h3 class="font-extrabold text-lg mb-1">${q.title}</h3>
+                <p class="text-xs text-slate-500 mb-4">${q.description}</p>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                <span class="text-xs font-bold text-slate-400">${q.questions.length} ${t("questions")}</span>
+                <div class="flex gap-2">
+                  <button onclick="startPractice('${q.id}')" class="btn-secondary px-3 py-1.5 text-xs">${t("play")}</button>
+                  <button onclick="launchHostGame('${q.id}', 'CLASSIC')" class="btn-primary px-3.5 py-1.5 text-xs">${t("host")}</button>
+                </div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>`;
+  }
+
+  else if (currentTab === "assignments") {
+    contentHtml = `
+      <div class="space-y-6 fade-in">
+        <div class="card p-6">
+          <h2 class="font-extrabold text-lg mb-4">Назначить домашнее задание (Assignments)</h2>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <select id="asg-quiz" class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+              ${state.quizzes.map(q => `<option value="${q.id}">${q.title}</option>`).join("")}
+            </select>
+            <input id="asg-title" type="text" placeholder="Название задания" class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            <input id="asg-due" type="date" value="2026-12-25" class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            <button onclick="const qId=document.getElementById('asg-quiz').value; const title=document.getElementById('asg-title').value||'Домашнее задание'; const due=document.getElementById('asg-due').value; state.assignments.unshift({id:'asg-'+Date.now(),quizId:qId,title,dueDate:due,maxAttempts:2,submissions:[]}); saveState(); render(); showToast('Задание создано!')" class="btn-primary py-2.5 px-4 text-sm">Создать ссылку</button>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          ${state.assignments.map(a => {
+            const link = window.location.href.split("?")[0] + "?assignment=" + a.id;
+            return `
+              <div class="card p-6">
+                <div class="flex flex-wrap justify-between items-start gap-4 mb-4">
+                  <div>
+                    <h3 class="font-extrabold text-lg">${a.title}</h3>
+                    <p class="text-xs text-slate-500">Срок сдачи: ${a.dueDate} • Сдали: ${a.submissions.length} уч.</p>
+                  </div>
+                  <div class="flex gap-2">
+                    <button onclick="navigator.clipboard?.writeText('${link}'); showToast('Ссылка на ДЗ скопирована!')" class="btn-secondary px-3.5 py-2 text-xs">Копировать ссылку</button>
+                    <button onclick="startPractice('${a.quizId}', '${a.id}')" class="btn-primary px-3.5 py-2 text-xs">Пройти как ученик</button>
+                  </div>
+                </div>
+                ${a.submissions.length ? `
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                      <thead class="text-xs uppercase text-slate-400 border-b"><tr><th class="py-2">Ученик</th><th>Баллы</th><th>Точность</th><th>Дата</th></tr></thead>
+                      <tbody>
+                        ${a.submissions.map(s => `<tr class="border-b border-slate-100"><td class="py-2 font-semibold">${s.studentName}</td><td>${s.score}</td><td>${s.accuracy}%</td><td class="text-slate-400">${s.date}</td></tr>`).join("")}
+                      </tbody>
+                    </table>
+                  </div>
+                ` : `<p class="text-xs text-slate-400">Пока никто не выполнил это задание.</p>`}
+              </div>`;
+          }).join("")}
+        </div>
+      </div>`;
+  }
+
+  else if (currentTab === "reports") {
+    contentHtml = `
+      <div class="space-y-6 fade-in">
+        <h1 class="text-2xl font-extrabold">${t("reports")}</h1>
+        ${state.reports.map(r => `
+          <div class="card p-6">
+            <div class="flex flex-wrap justify-between items-center gap-4 mb-4">
+              <div>
+                <span class="badge bg-indigo-50 text-indigo-700 mb-1">${r.mode}</span>
+                <h2 class="font-extrabold text-lg">${r.quizTitle}</h2>
+                <p class="text-xs text-slate-500">${r.date} • Средний результат класса: <b>${r.avgAccuracy}%</b></p>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="exportReportCsv('${r.id}')" class="btn-secondary px-4 py-2 text-xs">${t("exportCsv")}</button>
+                <button onclick="exportReportExcel('${r.id}')" class="btn-primary px-4 py-2 text-xs">${t("exportExcel")}</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="text-xs uppercase text-slate-400 bg-slate-50">
+                  <tr><th class="p-3 rounded-l-xl">Место</th><th class="p-3">Ученик</th><th class="p-3">Правильных</th><th class="p-3">Баллы</th><th class="p-3">Точность</th><th class="p-3 rounded-r-xl">Ср. время</th></tr>
+                </thead>
+                <tbody>
+                  ${r.results.map((res, idx) => `
+                    <tr class="border-b border-slate-100">
+                      <td class="p-3 font-extrabold">${idx===0?'🥇':idx===1?'🥈':idx===2?'🥉':idx+1}</td>
+                      <td class="p-3 font-bold">${res.avatar || '🎓'} ${res.name}</td>
+                      <td class="p-3">${res.correct} / ${res.total}</td>
+                      <td class="p-3 font-bold text-indigo-600">${res.score}</td>
+                      <td class="p-3"><span class="badge ${res.accuracy>=80?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700'}">${res.accuracy}%</span></td>
+                      <td class="p-3 text-slate-500">${res.avgTime}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `).join("")}
+      </div>`;
+  }
+
+  else if (currentTab === "students") {
+    contentHtml = `
+      <div class="space-y-6 fade-in">
+        <div class="card p-6">
+          <h2 class="font-extrabold text-lg mb-3">Добавить ученика в класс (${state.teacher.className})</h2>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input id="new-st-name" type="text" placeholder="ФИО ученика" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            <button onclick="const n=document.getElementById('new-st-name').value.trim(); if(n){state.students.push({id:'st-'+Date.now(),name:n,avatar:'🎓',group:state.teacher.className,games:0,avgScore:0}); saveState(); render();}" class="btn-primary px-5 py-2.5 text-sm">Добавить</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${state.students.map(st => `
+            <div class="card p-5 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <span class="text-3xl">${st.avatar}</span>
+                <div>
+                  <div class="font-bold text-slate-900">${st.name}</div>
+                  <div class="text-xs text-slate-500">${st.group} • Ср. балл: ${st.avgScore}%</div>
+                </div>
+              </div>
+              <button onclick="state.students=state.students.filter(x=>x.id!=='${st.id}'); saveState(); render()" class="text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
+          `).join("")}
+        </div>
+      </div>`;
+  }
+
+  else if (currentTab === "settings") {
+    contentHtml = `
+      <div class="max-w-2xl space-y-6 fade-in">
+        <h1 class="text-2xl font-extrabold">${t("settings")}</h1>
+        <div class="card p-6 space-y-4">
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Имя учителя</label>
+            <input type="text" value="${state.teacher.name}" oninput="state.teacher.name=this.value" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Учебное заведение</label>
+              <input type="text" value="${state.teacher.school}" oninput="state.teacher.school=this.value" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Название класса</label>
+              <input type="text" value="${state.teacher.className}" oninput="state.teacher.className=this.value" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Firebase Realtime Database URL (для игры с разных телефонов)</label>
+            <input type="text" value="${state.teacher.firebaseUrl || ''}" oninput="state.teacher.firebaseUrl=this.value" placeholder="https://ваш-проект-default-rtdb.firebaseio.com" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            <p class="text-[11px] text-slate-400 mt-1">Без указания URL комнаты работают на одном устройстве; с URL Firebase — синхронизируются между разными телефонами учеников.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Gemini API Key (для AI Quiz Generator)</label>
+            <input type="password" value="${state.teacher.geminiKey}" oninput="state.teacher.geminiKey=this.value" placeholder="AIzaSy..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <button onclick="saveState(); initFirebaseSync(); showToast('Настройки сохранены!')" class="btn-primary px-6 py-2.5 text-sm">Сохранить настройки</button>
+        </div>
+      </div>`;
+  }
+
+  else if (currentTab === "practice" && practiceState) {
+    const q = practiceState.quiz.questions[practiceState.qIndex];
+    contentHtml = `
+      <div class="max-w-3xl mx-auto fade-in">
+        <div class="flex items-center justify-between mb-4">
+          <button onclick="currentTab='quizzes'; render()" class="btn-secondary px-3.5 py-2 text-xs">← Завершить практику</button>
+          <span class="font-extrabold text-indigo-600">Счёт: ${practiceState.score} pts</span>
+        </div>
+        ${practiceState.finished ? `
+          <div class="card p-8 text-center">
+            <div class="text-5xl mb-3">🎓</div>
+            <h2 class="text-2xl font-extrabold mb-2">Тест пройден!</h2>
+            <p class="text-slate-600 mb-4">Правильных ответов: <b>${practiceState.correctCount} из ${practiceState.quiz.questions.length}</b> (${Math.round((practiceState.correctCount/practiceState.quiz.questions.length)*100)}%)</p>
+            <button onclick="startPractice('${practiceState.quiz.id}')" class="btn-primary px-6 py-3">Пройти заново</button>
+          </div>
+        ` : `
+          <div class="card p-6 sm:p-8">
+            <div class="text-xs font-bold uppercase text-slate-400 mb-2">Вопрос ${practiceState.qIndex + 1} из ${practiceState.quiz.questions.length}</div>
+            <h2 class="text-xl sm:text-2xl font-extrabold mb-6">${q.prompt}</h2>
+            ${renderQuestionInteractive(q, "submitPracticeAnswer", practiceState.answered)}
+            ${practiceState.answered ? `
+              <div class="mt-6 p-4 rounded-2xl ${practiceState.isCorrect ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' : 'bg-rose-50 border border-rose-200 text-rose-900'}">
+                <div class="font-extrabold mb-1">${practiceState.isCorrect ? '✅ ' + t("correct") : '❌ ' + t("incorrect")}</div>
+                ${q.explanation ? `<p class="text-sm opacity-90">${q.explanation}</p>` : ""}
+                <button onclick="nextPracticeQuestion()" class="btn-primary px-5 py-2.5 text-sm mt-3">Следующий вопрос →</button>
+              </div>
+            ` : ""}
+          </div>
+        `}
+      </div>`;
+  }
+
+  return `
+    <div class="min-h-screen flex flex-col lg:flex-row">
+      <!-- Sidebar -->
+      <aside class="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 flex flex-col justify-between shrink-0">
+        <div>
+          <div class="flex items-center justify-between lg:mb-6">
+            <div class="flex items-center gap-2.5 font-extrabold text-xl text-indigo-600 cursor-pointer" onclick="currentTab='dashboard'; render()">
+              <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center"><i data-lucide="zap" class="w-5 h-5"></i></div>
+              <span>MyQuiz Pro</span>
+            </div>
+            <div class="flex gap-1 bg-slate-100 p-1 rounded-xl">
+              ${["ru","ky","en"].map(l => `<button onclick="state.lang='${l}'; saveState(); render()" class="px-2 py-1 rounded-lg text-xs font-bold uppercase ${state.lang===l?'bg-white text-indigo-600 shadow-xs':'text-slate-500'}">${l}</button>`).join("")}
+            </div>
+          </div>
+
+          <nav class="flex lg:flex-col gap-1.5 overflow-x-auto pt-3 lg:pt-0">
+            ${navItems.map(item => `
+              <button onclick="currentTab='${item.id}'; render()"
+                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition ${currentTab === item.id ? 'bg-indigo-50 text-indigo-600' : 'text-slate-600 hover:bg-slate-50'}">
+                <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+                <span>${item.label}</span>
+              </button>
+            `).join("")}
+          </nav>
+        </div>
+
+        <div class="hidden lg:block pt-4 border-t border-slate-100">
+          <button onclick="playerSession={step:'join',pin:'',name:'',avatar:'🚀'}; currentTab='player'; render()"
+            class="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2">
+            <i data-lucide="smartphone" class="w-4 h-4"></i> ${t("joinAsStudent")}
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Area -->
+      <div class="flex-1 flex flex-col min-w-0">
+        <header class="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between">
+          <div class="text-sm font-bold text-slate-500">${navItems.find(n => n.id === currentTab)?.label || "MyQuiz Pro"}</div>
+          <div class="flex items-center gap-3">
+            <button onclick="playerSession={step:'join',pin:'',name:'',avatar:'🚀'}; currentTab='player'; render()" class="lg:hidden btn-secondary px-3 py-1.5 text-xs">PIN вход</button>
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center">АА</div>
+              <span class="text-sm font-bold text-slate-800 hidden sm:inline">${state.teacher.name}</span>
+            </div>
+          </div>
+        </header>
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          ${contentHtml}
+        </main>
+      </div>
+    </div>`;
+}
+
+function render() {
+  if (hostSession && hostSession.pin) ensureMqttRoomSubscription(hostSession.pin);
+  if (playerSession && playerSession.pin) ensureMqttRoomSubscription(playerSession.pin);
+  const root = document.getElementById("app");
+  if (currentTab === "player") {
+    root.innerHTML = renderPlayerScreen();
+  } else if (currentTab === "host" && hostSession) {
+    root.innerHTML = renderHostScreen();
+    setTimeout(() => renderQrCodes(), 10);
+  } else {
+    root.innerHTML = renderMainLayout();
+  }
+  const syncEl = document.getElementById("sync-mode-label");
+  if (syncEl) {
+    syncEl.textContent = fbActive ? "☁️ Облако Firebase активно (разные телефоны)" : "🌐 Авто-облако по PIN активно (без регистрации)";
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+render();
+</script>
+</body>
+</html>
